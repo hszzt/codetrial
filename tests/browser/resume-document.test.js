@@ -26,8 +26,9 @@ for (const date of [
   ]) {
     for (const splitTitle of [false, true]) {
       test(`projects stay separate with ${layout} ${date}, split title ${splitTitle}`, () => {
-        const { entries } = decomposeResume(projectPair(date, x, splitTitle))
-          .sections[0];
+        const { entries } = decomposeResume(
+          projectPair(date, x, { splitTitle }),
+        ).sections[0];
         const range = date === "Jan 2026 - Mar 2026";
         assert.deepEqual(
           entries.map(({ title, date: parsedDate, items }) => [
@@ -52,7 +53,7 @@ for (const date of [
 for (const splitTitle of [false, true]) {
   test(`a project without bullets does not consume the next header, split ${splitTitle}`, () => {
     const { entries } = decomposeResume(
-      projectPair("2026", 430, splitTitle, false),
+      projectPair("2026", 430, { splitTitle, alphaBullet: false }),
     ).sections[0];
     assert.deepEqual(
       entries.map(({ title, organization, date, items }) => [
@@ -83,7 +84,9 @@ for (const [alphaDate, betaDate] of [
     for (const alphaBullet of [true, false]) {
       test(`single labels ${alphaDate} and ${betaDate} establish their date column, split ${splitTitle}, date x ${dateX}, first bullet ${alphaBullet}`, () => {
         const { entries } = decomposeResume(
-          projectPair(betaDate, dateX, splitTitle, alphaBullet, {
+          projectPair(betaDate, dateX, {
+            splitTitle,
+            alphaBullet,
             alphaDate,
             compact: true,
           }),

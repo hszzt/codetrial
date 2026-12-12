@@ -20,6 +20,32 @@ const report = (value = sample, options = {}) =>
   assessResume(decomposeResume(value), { today, ...options });
 const reasons = ({ findings }) => findings.map(({ reason }) => reason).sort();
 
+test("a larger project header owns its following prose result", () => {
+  const document = decomposeResume([
+    at("Projects", 40, 750, 14),
+    at("Alpha Service", 40, 725),
+    at("Oct 2025 - Nov 2025", 430, 725),
+    at("- Built a feature.", 40, 707),
+    at("Beta v2", 40, 689, 14),
+    at("2022", 330, 689),
+    at("Reduced latency to 15 ms.", 40, 671),
+  ]);
+  const { entries } = document.sections[0];
+  assert.deepEqual(
+    entries.map(({ title, items }) => [title, items.map(({ text }) => text)]),
+    [
+      ["Alpha Service", ["Built a feature."]],
+      ["Beta v2 2022", ["Reduced latency to 15 ms."]],
+    ],
+  );
+  assert.deepEqual(
+    assessResume(document, { today })
+      .findings.filter(({ reason }) => reason === "no_result")
+      .map(({ itemIds }) => itemIds),
+    [[entries[0].items[0].id]],
+  );
+});
+
 for (const label of ["2026", "Spring 2026", "Present"]) {
   for (const gap of [5, 16, 17]) {
     test(`split project title retains its result with ${gap} pt before ${label}`, () => {
@@ -68,7 +94,8 @@ for (const [alphaDate, betaDate] of [
   ]) {
     test(`a result in the next project does not hide a missing result, ${alphaDate}, date x ${dateX}, split title ${splitTitle}`, () => {
       const document = decomposeResume(
-        projectPair(betaDate, dateX, splitTitle, true, {
+        projectPair(betaDate, dateX, {
+          splitTitle,
           alphaDate,
           compact: alphaDate !== "Oct 2025 - Nov 2025",
         }),

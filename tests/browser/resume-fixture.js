@@ -16,9 +16,12 @@ export const textItem = (
 export const projectPair = (
   date,
   dateX,
-  splitTitle = false,
-  alphaBullet = true,
-  { alphaDate = "Oct 2025 - Nov 2025", compact = false } = {},
+  {
+    splitTitle = false,
+    alphaBullet = true,
+    alphaDate = "Oct 2025 - Nov 2025",
+    compact = false,
+  } = {},
 ) => [
   textItem("Projects", 40, 750, 14, 100),
   textItem("Alpha Service", 40, 725, 10, 180),

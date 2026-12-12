@@ -136,6 +136,11 @@ function textLines(text) {
     .filter(({ text }) => text);
 }
 
+const span = (runs) => ({
+  x: runs[0].x,
+  right: Math.max(...runs.map(({ right }) => right)),
+});
+
 function runsAtBaseline(items) {
   const positioned = items
     .filter(({ str, transform }) => str?.trim() && transform?.length === 6)
@@ -185,10 +190,7 @@ function runsAtBaseline(items) {
         });
         if (dateAt > 0) {
           const start = parts[dateAt].start;
-          run.dateColumn = {
-            x: parts[dateAt].x,
-            right: Math.max(...parts.slice(dateAt).map(({ right }) => right)),
-          };
+          run.dateColumn = span(parts.slice(dateAt));
           const prefix = run.text.slice(0, start);
           const label = run.text.slice(start);
           if (
@@ -199,10 +201,7 @@ function runsAtBaseline(items) {
             run.projectParts = [
               {
                 text: normalizeSnippet(prefix),
-                x: run.x,
-                right: Math.max(
-                  ...parts.slice(0, dateAt).map(({ right }) => right),
-                ),
+                ...span(parts.slice(0, dateAt)),
               },
               { text: normalizeSnippet(label), ...run.dateColumn },
             ];
@@ -415,13 +414,7 @@ export function projectHeader(
   const labelAt = parts.findIndex(
     (_, offset) => offset > 0 && dateLabel.test(parts.slice(offset).join(" ")),
   );
-  const label =
-    labelAt > 0
-      ? {
-          x: row[labelAt].x,
-          right: Math.max(...row.slice(labelAt).map(({ right }) => right)),
-        }
-      : undefined;
+  const label = labelAt > 0 ? span(row.slice(labelAt)) : undefined;
   const alignedDate =
     label &&
     dateColumns.some(
@@ -459,7 +452,7 @@ export function projectHeader(
         (alignedDate || adjacentDate || separated || line.large || !entry))) &&
     !/[.!?](?:\s|$)/u.test(headerTitle.replace(titleAbbreviations, "")) &&
     !continues &&
-    (isBulletLine(lines[end]) || !entry),
+    (isBulletLine(lines[end]) || !entry || line.large),
   );
   return {
     title,
@@ -490,8 +483,8 @@ export function decomposeResume(source) {
     entryX = undefined;
     previous = undefined;
   };
-  const newEntry = (fields = entryFields("", ""), x, column) => {
-    if (column) dateColumns.push(column);
+  const newEntry = (fields = entryFields("", ""), { x, dateColumn } = {}) => {
+    if (dateColumn) dateColumns.push(dateColumn);
     entryX = x;
     entry = { id: ++number, ...fields, items: [] };
     section.entries.push(entry);
@@ -564,11 +557,10 @@ export function decomposeResume(source) {
             })
           : undefined;
       if (header?.opens) {
-        newEntry(
-          entryFields(header.title, header.rowRange),
-          line.x,
-          header.column,
-        );
+        newEntry(entryFields(header.title, header.rowRange), {
+          x: line.x,
+          dateColumn: header.column,
+        });
         headerThrough = end - 1;
         previous = lines[end - 1];
         continue;
@@ -609,13 +601,13 @@ export function decomposeResume(source) {
         !sentence &&
         !continues
       ) {
-        newEntry({ ...fields, organization: text }, next.x, next.dateColumn);
+        newEntry({ ...fields, organization: text }, next);
         headerThrough = index + 1;
         previous = next;
         continue;
       }
       if (nextRange && nextText === nextRange) {
-        newEntry(entryFields(text, ""), line.x, line.dateColumn);
+        newEntry(entryFields(text, ""), line);
         entry.date = nextRange;
         headerThrough = index + 1;
         previous = next;
@@ -628,7 +620,10 @@ export function decomposeResume(source) {
         !isBulletLine(next) &&
         !headingKind(nextText)
       ) {
-        newEntry({ title: text, organization: nextText, date: later }, line.x);
+        newEntry(
+          { title: text, organization: nextText, date: later },
+          { x: line.x },
+        );
         headerThrough = index + 2;
         previous = following;
         continue;
@@ -636,7 +631,7 @@ export function decomposeResume(source) {
     }
     if (!["skills", "summary"].includes(section.kind) && range) {
       if (text === range && entry && !entry.date && !item) entry.date = range;
-      else newEntry(entryFields(text, range), line.x, line.dateColumn);
+      else newEntry(entryFields(text, range), line);
     } else if (bullet) {
       if (text) addItem(text, line);
     } else if (continues) {
@@ -647,7 +642,7 @@ export function decomposeResume(source) {
       !/[.!?]$/u.test(text) &&
       (line.large || (lines[index + 1] && isBulletLine(lines[index + 1])))
     ) {
-      newEntry(entryFields(text, ""), line.x, line.dateColumn);
+      newEntry(entryFields(text, ""), line);
     } else {
       addItem(text, line);
     }
