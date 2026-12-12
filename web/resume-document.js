@@ -183,11 +183,31 @@ function runsAtBaseline(items) {
             suffix && (dateLabel.test(suffix) || resumeDate(suffix) === suffix)
           );
         });
-        if (dateAt > 0)
+        if (dateAt > 0) {
+          const start = parts[dateAt].start;
           run.dateColumn = {
             x: parts[dateAt].x,
             right: Math.max(...parts.slice(dateAt).map(({ right }) => right)),
           };
+          const prefix = run.text.slice(0, start);
+          const label = run.text.slice(start);
+          if (
+            dateLabel.test(normalizeSnippet(label)) &&
+            !dateLabel.test(normalizeSnippet(run.text)) &&
+            (/\s$/u.test(prefix) || /^\s/u.test(label))
+          ) {
+            run.projectParts = [
+              {
+                text: normalizeSnippet(prefix),
+                x: run.x,
+                right: Math.max(
+                  ...parts.slice(0, dateAt).map(({ right }) => right),
+                ),
+              },
+              { text: normalizeSnippet(label), ...run.dateColumn },
+            ];
+          }
+        }
         return { ...run, text: normalizeSnippet(run.text) };
       })
       .filter(({ text }) => text);
@@ -383,19 +403,23 @@ export function projectHeader(
   { entry, entryX, previous, dateColumns = [], continues = false } = {},
 ) {
   const line = lines[index];
-  const parts = lines.slice(index, end).map(({ text: part }) => part);
-  const title = parts.join(" ");
+  const row = lines.slice(index, end);
+  const title = row.map(({ text }) => text).join(" ");
   const rowRange = resumeDate(title);
+  const last = row.at(-1);
+  // Read a joined final title fragment and label at their original positions.
+  if (row.length > 1 && !rowRange && last.projectParts) {
+    row.splice(-1, 1, ...last.projectParts);
+  }
+  const parts = row.map(({ text }) => text);
   const labelAt = parts.findIndex(
     (_, offset) => offset > 0 && dateLabel.test(parts.slice(offset).join(" ")),
   );
   const label =
     labelAt > 0
       ? {
-          x: lines[index + labelAt].x,
-          right: Math.max(
-            ...lines.slice(index + labelAt, end).map(({ right }) => right),
-          ),
+          x: row[labelAt].x,
+          right: Math.max(...row.slice(labelAt).map(({ right }) => right)),
         }
       : undefined;
   const alignedDate =
@@ -404,7 +428,7 @@ export function projectHeader(
       ({ x, right }) =>
         Math.abs(label.x - x) <= 3 || Math.abs(label.right - right) <= 3,
     );
-  const titleRuns = labelAt > 1 ? lines.slice(index, index + labelAt) : [];
+  const titleRuns = labelAt > 1 ? row.slice(0, labelAt) : [];
   const titleGaps = titleRuns
     .slice(1)
     .map((run, offset) => run.x - titleRuns[offset].right);

@@ -20,6 +20,40 @@ const report = (value = sample, options = {}) =>
   assessResume(decomposeResume(value), { today, ...options });
 const reasons = ({ findings }) => findings.map(({ reason }) => reason).sort();
 
+for (const label of ["2026", "Spring 2026", "Present"]) {
+  for (const gap of [5, 16, 17]) {
+    test(`split project title retains its result with ${gap} pt before ${label}`, () => {
+      const document = decomposeResume([
+        at("Projects", 40, 750, 14),
+        at("Alpha Service", 40, 725),
+        at("Oct 2025 - Nov 2025", 430, 725),
+        at("- Built a feature.", 40, 707),
+        at("Beta", 40, 689, 10, 40),
+        at("Service", 100, 689, 10, 40),
+        at(label, 140 + gap, 689),
+        at("- Reduced latency to 15 ms.", 40, 671),
+      ]);
+      const { entries } = document.sections[0];
+      assert.deepEqual(
+        entries.map(({ title, items }) => [
+          title,
+          items.map(({ text }) => text),
+        ]),
+        [
+          ["Alpha Service", ["Built a feature."]],
+          [`Beta Service ${label}`, ["Reduced latency to 15 ms."]],
+        ],
+      );
+      assert.deepEqual(
+        assessResume(document, { today })
+          .findings.filter(({ reason }) => reason === "no_result")
+          .map(({ itemIds }) => itemIds),
+        [[entries[0].items[0].id]],
+      );
+    });
+  }
+}
+
 for (const [alphaDate, betaDate] of [
   ["Oct 2025 - Nov 2025", "Spring 2026"],
   ["2025", "2026"],
